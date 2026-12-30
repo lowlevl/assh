@@ -48,7 +48,7 @@ where
     pub fn new(service: H) -> Self {
         Self {
             banner: Default::default(),
-            methods: Method::None.into(), // always insert the `none` method
+            methods: EnumSet::empty(),
 
             handler: service,
 
@@ -148,6 +148,15 @@ where
         }
     }
 
+    fn continue_with(&self) -> NameList<'static> {
+        NameList::from_iter(
+            self.methods
+                .iter()
+                .filter(|method| *method != Method::None)
+                .map(Method::to_ascii),
+        )
+    }
+
     async fn handle_attempt<IO: Pipe, S: Side>(
         &mut self,
         session: &mut Session<IO, S>,
@@ -180,9 +189,6 @@ where
 
                 match signature {
                     None => {
-                        // Authentication has not actually been attempted, so we allow it again.
-                        self.methods |= Method::Publickey;
-
                         if key.is_ok() {
                             session.send(&userauth::PkOk { blob, algorithm }).await?;
 
@@ -234,8 +240,6 @@ where
                 ) {
                     password::Response::Accept => Attempt::Success,
                     password::Response::PasswordExpired { prompt } => {
-                        self.methods |= Method::Password;
-
                         session
                             .send(&userauth::PasswdChangereq {
                                 prompt: prompt.into(),
@@ -294,7 +298,7 @@ impl<H: Handler, N: none::None, P: password::Password, PK: publickey::Publickey>
                 method,
             }) = session.recv().await?.to()
             {
-                if self.methods.remove(*method.as_ref()) {
+                if self.methods.contains(*method.as_ref()) {
                     match self
                         .handle_attempt(&mut session, username, method, &service_name)
                         .await?
@@ -319,9 +323,7 @@ impl<H: Handler, N: none::None, P: password::Password, PK: publickey::Publickey>
                         attempt @ Attempt::Failure | attempt @ Attempt::Partial => {
                             session
                                 .send(&userauth::Failure {
-                                    continue_with: NameList::from_iter(
-                                        self.methods.iter().map(Method::to_ascii),
-                                    ),
+                                    continue_with: self.continue_with(),
                                     partial_success: (attempt == Attempt::Partial).into(),
                                 })
                                 .await?;
@@ -332,9 +334,7 @@ impl<H: Handler, N: none::None, P: password::Password, PK: publickey::Publickey>
                 } else {
                     session
                         .send(&userauth::Failure {
-                            continue_with: NameList::from_iter(
-                                self.methods.iter().map(Method::to_ascii),
-                            ),
+                            continue_with: self.continue_with(),
                             partial_success: false.into(),
                         })
                         .await?;
