@@ -1,18 +1,8 @@
 //! Session's [`Side`]s, either [`Client`] or [`Server`].
 
-use futures::SinkExt;
-use ssh_packet::{
-    IntoPacket,
-    trans::{KexInit, NewKeys},
-};
+use ssh_packet::trans::KexInit;
 
-use crate::{
-    Pipe, Result,
-    core::{
-        Core,
-        algorithm::kex::{self, Exchange},
-    },
-};
+use crate::{Result, core::algorithm::kex};
 
 #[doc(no_inline)]
 pub use ssh_packet::arch::id::Id;
@@ -31,7 +21,7 @@ mod private {
 }
 
 /// A side of the SSH protocol, either [`Client`] or [`Server`].
-pub trait Side: private::Sealed + Send + Sync + Unpin + 'static {
+pub trait Side: private::Sealed + std::fmt::Debug + Send + Sync + Unpin + 'static {
     /// Get the [`Id`] for this session.
     fn id(&self) -> &Id;
 
@@ -39,7 +29,7 @@ pub trait Side: private::Sealed + Send + Sync + Unpin + 'static {
     fn kexinit(&self) -> KexInit<'static>;
 
     /// Key-exchange state for this [`Side`].
-    type Kex: kex::Exchange;
+    type Kex: kex::Exchange + std::fmt::Debug;
 
     /// Init a key-exchange state from the config.
     fn kex(
@@ -48,35 +38,4 @@ pub trait Side: private::Sealed + Send + Sync + Unpin + 'static {
         peerkexinit: KexInit<'static>,
         peer_id: Id,
     ) -> Result<Self::Kex>;
-
-    /// Perform the key-exchange from this side.
-    fn exchange(
-        &self,
-        core: &mut Core<impl Pipe>,
-        peer_id: &Id,
-    ) -> impl Future<Output = Result<()>> + Send + Sync {
-        async move {
-            tracing::debug!("Starting key-exchange procedure");
-
-            let kexinit = self.kexinit();
-            core.send(&kexinit.into_packet()).await?;
-
-            // TODO: (compliance) Take care of `KexInit::first_kex_packet_follows` being true.
-
-            let peerkex = core.recv().await?.to::<KexInit>()?;
-
-            let mut kex = self.kex(kexinit, peerkex, peer_id.clone())?;
-            let (rx, tx) =
-                futures::future::poll_fn::<Result<_>, _>(|cx| kex.poll(cx, core)).await?;
-
-            core.send(&NewKeys.into_packet()).await?;
-            core.recv().await?.to::<NewKeys>()?;
-
-            tracing::debug!("Key exchange success, negociated algorithms:\nrx: {rx:?}\ntx: {tx:?}",);
-
-            core.set_transport(rx, tx);
-
-            Ok(())
-        }
-    }
 }

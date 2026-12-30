@@ -178,29 +178,27 @@ impl<R: Request> Request for Auth<R> {
                 if let Some(next) = self.next_method(&continue_with) {
                     method = next;
                 } else {
-                    break Err(Error::from(
-                        session
-                            .disconnect(
-                                DisconnectReason::NoMoreAuthMethodsAvailable,
-                                "Exhausted available authentication methods",
-                            )
-                            .await,
-                    )
-                    .into());
-                };
-            } else {
-                break Err(Error::from(
                     session
                         .disconnect(
-                            DisconnectReason::ProtocolError,
-                            format!(
-                                "Unexpected message in the context of the `{}` service request",
-                                Self::SERVICE_NAME
-                            ),
+                            DisconnectReason::NoMoreAuthMethodsAvailable,
+                            "Exhausted available authentication methods",
                         )
-                        .await,
-                )
-                .into());
+                        .await?;
+
+                    unreachable!("calling .disconnect() always results in an error");
+                };
+            } else {
+                session
+                    .disconnect(
+                        DisconnectReason::ProtocolError,
+                        format!(
+                            "Unexpected message in the context of the `{}` service request",
+                            Self::SERVICE_NAME
+                        ),
+                    )
+                    .await?;
+
+                unreachable!("calling .disconnect() always results in an error");
             }
         }
     }

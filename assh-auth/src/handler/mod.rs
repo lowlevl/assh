@@ -305,17 +305,17 @@ impl<H: Handler, N: none::None, P: password::Password, PK: publickey::Publickey>
 
                                 self.handler.on_request(session).await
                             } else {
-                                Err(Error::from(
-                                    session
-                                        .disconnect(
-                                            DisconnectReason::ServiceNotAvailable,
-                                            "Requested service is unknown",
-                                        )
-                                        .await,
-                                )
-                                .into())
+                                session
+                                    .disconnect(
+                                        DisconnectReason::ServiceNotAvailable,
+                                        "Requested service is unknown",
+                                    )
+                                    .await?;
+
+                                unreachable!("calling .disconnect() always results in an error");
                             };
                         }
+
                         attempt @ Attempt::Failure | attempt @ Attempt::Partial => {
                             session
                                 .send(&userauth::Failure {
@@ -326,6 +326,7 @@ impl<H: Handler, N: none::None, P: password::Password, PK: publickey::Publickey>
                                 })
                                 .await?;
                         }
+
                         Attempt::Continue => (),
                     }
                 } else {
@@ -339,18 +340,17 @@ impl<H: Handler, N: none::None, P: password::Password, PK: publickey::Publickey>
                         .await?;
                 }
             } else {
-                break Err(Error::from(
-                    session
-                        .disconnect(
-                            DisconnectReason::ProtocolError,
-                            format!(
-                                "Unexpected message in the context of the `{}` service request",
-                                Self::SERVICE_NAME
-                            ),
-                        )
-                        .await,
-                )
-                .into());
+                session
+                    .disconnect(
+                        DisconnectReason::ProtocolError,
+                        format!(
+                            "Unexpected message in the context of the `{}` service request",
+                            Self::SERVICE_NAME
+                        ),
+                    )
+                    .await?;
+
+                unreachable!("calling .disconnect() always results in an error");
             }
         }
     }

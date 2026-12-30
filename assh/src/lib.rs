@@ -24,6 +24,7 @@
 #![forbid(unsafe_code)]
 
 // TODO: (debug) review logging strategy and improve spans and logs.
+// TODO: (chore) apply #[warn(clippy::pedantic)] to the project(s).
 
 pub mod error;
 pub use error::{Error, Result};

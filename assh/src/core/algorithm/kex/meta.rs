@@ -6,6 +6,7 @@ use crate::{
     side::{client::Client, server::Server},
 };
 
+#[derive(Debug)]
 pub struct Meta {
     pub id: Id,
     pub kexinit: KexInit<'static>,

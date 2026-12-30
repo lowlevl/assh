@@ -89,7 +89,7 @@ where
             }
 
             State::Idle(session) => {
-                let Some(mut session) = session.take() else {
+                let Some(session) = session.take() else {
                     unreachable!()
                 };
 

@@ -28,6 +28,34 @@ pub struct DisconnectedError {
     pub description: Utf8<'static>,
 }
 
+impl DisconnectedError {
+    pub(crate) fn us(reason: trans::DisconnectReason, description: Utf8<'static>) -> Self {
+        Self {
+            by: DisconnectedBy::Us,
+            reason,
+            description,
+        }
+    }
+
+    pub(crate) fn them(reason: trans::DisconnectReason, description: Utf8<'static>) -> Self {
+        Self {
+            by: DisconnectedBy::Them,
+            reason,
+            description,
+        }
+    }
+}
+
+impl From<DisconnectedError> for trans::Disconnect<'static> {
+    fn from(value: DisconnectedError) -> Self {
+        Self {
+            reason: value.reason,
+            description: value.description,
+            language: Default::default(),
+        }
+    }
+}
+
 /// The error types that can occur when manipulating this crate.
 #[non_exhaustive]
 #[derive(Debug, Error)]

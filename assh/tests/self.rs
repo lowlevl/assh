@@ -49,7 +49,7 @@ async fn end_to_end(
     tracing::info!("cipher::{cipher}, mac::{mac}, kex::{kex}, bound to {addr}");
 
     let stream = BufReader::new(TcpStream::connect(addr).await?);
-    let mut client = Session::new(
+    let client = Session::new(
         stream,
         Client {
             algorithms: Algorithms {

@@ -1,6 +1,6 @@
 use std::{io, task};
 
-use futures::{SinkExt, StreamExt};
+use futures::{SinkExt, StreamExt, stream::Peekable};
 use secrecy::{ExposeSecret, SecretBox};
 use signature::{SignatureEncoding, Signer, Verifier};
 use ssh_key::Signature;
@@ -28,11 +28,24 @@ pub enum Client {
     },
 }
 
+impl std::fmt::Debug for Client {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Init => write!(f, "Init"),
+            Self::AwaitReply { q_c, .. } => f
+                .debug_struct("AwaitReply")
+                .field("e_c", &"<hidden>")
+                .field("q_c", q_c)
+                .finish(),
+        }
+    }
+}
+
 impl super::Clientside<Client> {
     pub fn poll(
         &mut self,
         cx: &mut task::Context,
-        core: &mut Core<impl Pipe>,
+        core: &mut Peekable<Core<impl Pipe>>,
     ) -> task::Poll<Result<(rx::Transport, tx::Transport)>> {
         loop {
             match &mut self.kex {
@@ -89,7 +102,7 @@ impl super::Clientside<Client> {
 
                     // TODO: (security) verify public-key against a known-hosts database
 
-                    let session_id = core.with_session(&hash);
+                    let session_id = core.get_mut().with_session(&hash);
 
                     let rx = rx::Transport::as_client::<Hash>(
                         &self.server,
@@ -111,7 +124,7 @@ impl super::Clientside<Client> {
     }
 }
 
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub enum Server {
     #[default]
     AwaitInit,
@@ -124,7 +137,7 @@ impl super::Serverside<Server> {
     pub fn poll(
         &mut self,
         cx: &mut task::Context,
-        core: &mut Core<impl Pipe>,
+        core: &mut Peekable<Core<impl Pipe>>,
     ) -> task::Poll<Result<(rx::Transport, tx::Transport)>> {
         loop {
             match &mut self.kex {
@@ -174,7 +187,7 @@ impl super::Serverside<Server> {
                         .into_packet(),
                     )?;
 
-                    let session_id = core.with_session(&hash);
+                    let session_id = core.get_mut().with_session(&hash);
 
                     let rx = rx::Transport::as_server::<Hash>(
                         &self.client,

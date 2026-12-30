@@ -8,8 +8,8 @@ use std::{
 };
 
 use bytes::{Buf, Bytes};
-use futures::{AsyncBufReadExt, AsyncWrite, StreamExt};
-use ssh_packet::{Packet, binrw::meta::WriteMagic};
+use futures::{AsyncBufReadExt, AsyncWrite};
+use ssh_packet::binrw::meta::WriteMagic;
 
 use crate::{Error, Pipe, Result};
 
@@ -47,8 +47,6 @@ pub struct Core<IO> {
     inner: Counter<IO>,
 
     rxtransport: rx::Transport,
-    /// FIXME: remove
-    rxbuf: Option<Packet>,
     rxstate: rx::Reader,
     rxseq: u32,
 
@@ -77,7 +75,6 @@ where
         Self {
             inner: Counter::new(inner),
             rxtransport: Default::default(),
-            rxbuf: Default::default(),
             rxstate: Default::default(),
             rxseq: 0,
             txtransport: Default::default(),
@@ -96,7 +93,7 @@ where
 
         const REKEY_BYTES_THRESHOLD: usize = 0x40000000;
 
-        self.session.is_none()
+        self.session.is_none() // < this means the inital kex hasn't happened yet
             || self.inner.count() >= REKEY_BYTES_THRESHOLD
             || self.rekeyed_at.elapsed() >= Duration::from_hours(1)
     }
@@ -119,35 +116,10 @@ where
     }
 
     pub async fn fill_buf(&mut self) -> Result<()> {
+        //! FIXME: remove
         self.inner.fill_buf().await?;
 
         Ok(())
-    }
-
-    /// Receive and decrypt a _packet_ from the peer without removing it from the queue.
-    pub async fn peek(&mut self) -> Result<&Packet> {
-        //! FIXME: remove
-
-        let packet = self.recv().await?;
-
-        Ok(self.rxbuf.insert(packet))
-    }
-
-    /// Receive and decrypt a _packet_ from the peer.
-    pub async fn recv(&mut self) -> Result<Packet> {
-        //! FIXME: remove
-
-        match self.rxbuf.take() {
-            Some(packet) => Ok(packet),
-            None => {
-                let data = self
-                    .next()
-                    .await
-                    .ok_or(crate::Error::Io(std::io::ErrorKind::UnexpectedEof.into()))??;
-
-                Ok(Packet(data.to_vec()))
-            }
-        }
     }
 }
 

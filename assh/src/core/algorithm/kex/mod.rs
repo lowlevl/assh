@@ -1,5 +1,6 @@
 use std::task;
 
+use futures::stream::Peekable;
 use ssh_key::PrivateKey;
 use ssh_packet::arch::NameList;
 use strum::{AsRefStr, EnumString};
@@ -83,16 +84,18 @@ pub trait Exchange: Send + Sync {
     fn poll(
         &mut self,
         cx: &mut task::Context<'_>,
-        core: &mut Core<impl Pipe>,
+        core: &mut Peekable<Core<impl Pipe>>,
     ) -> task::Poll<Result<(rx::Transport, tx::Transport)>>;
 }
 
+#[derive(Debug)]
 pub struct Clientside<K> {
     client: Meta,
     server: Meta,
     kex: K,
 }
 
+#[derive(Debug)]
 pub enum Client {
     Curve25519Sha256(Clientside<curve25519::Client>),
 }
@@ -101,7 +104,7 @@ impl Exchange for Client {
     fn poll(
         &mut self,
         cx: &mut task::Context<'_>,
-        core: &mut Core<impl Pipe>,
+        core: &mut Peekable<Core<impl Pipe>>,
     ) -> task::Poll<Result<(rx::Transport, tx::Transport)>> {
         match self {
             Self::Curve25519Sha256(kex) => kex.poll(cx, core),
@@ -109,6 +112,7 @@ impl Exchange for Client {
     }
 }
 
+#[derive(Debug)]
 pub struct Serverside<K> {
     client: Meta,
     server: Meta,
@@ -116,6 +120,7 @@ pub struct Serverside<K> {
     kex: K,
 }
 
+#[derive(Debug)]
 pub enum Server {
     Curve25519Sha256(Serverside<curve25519::Server>),
 }
@@ -124,7 +129,7 @@ impl Exchange for Server {
     fn poll(
         &mut self,
         cx: &mut task::Context<'_>,
-        core: &mut Core<impl Pipe>,
+        core: &mut Peekable<Core<impl Pipe>>,
     ) -> task::Poll<Result<(rx::Transport, tx::Transport)>> {
         match self {
             Self::Curve25519Sha256(kex) => kex.poll(cx, core),

@@ -24,7 +24,7 @@ pub async fn server() -> Result<(SocketAddr, impl futures::Future<Output = Resul
             ],
             ..Default::default()
         };
-        let mut session = Session::new(stream, server).await?;
+        let session = Session::new(stream, server).await?;
 
         // Trigger rekeying, since the threshold set is 1K.
         session
